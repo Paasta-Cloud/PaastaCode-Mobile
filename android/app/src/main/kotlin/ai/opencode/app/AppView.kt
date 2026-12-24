@@ -330,12 +330,20 @@ private fun ConnectionView(store: StoreOf<AppFeature.State, AppFeature.Action>) 
                 ) {
                     val intro: @Composable () -> Unit = {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Image(
-                                painter = painterResource(R.drawable.opencode_wordmark),
-                                contentDescription = "OpenCode",
-                                modifier = Modifier.size(width = 200.dp, height = 36.dp),
-                                alignment = Alignment.CenterStart,
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.paasta_launcher),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    style = OpenCodeTextStyles.headline,
+                                )
+                            }
                             Text(
                                 stringResource(R.string.app_connection_intro_returning),
                                 style = OpenCodeTextStyles.body,

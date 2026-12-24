@@ -93,16 +93,16 @@
 
     <!-- Pairing (AppFeaturePairing) -->
     <string name="app_pairing_connected_announcement">Connected to %1$s</string>
-    <string name="app_pairing_invalid_code">t’t an OpenCode pairing code. Open Settings › Pairing in OpenCode Desktop or run opencode pair --remote, then scan the QR code or paste the link.</string>
+    <string name="app_pairing_invalid_code">Open the account menu in PaastaCode Desktop, choose Pair phone, then scan the QR code or paste the link in this app.</string>
     <string name="app_pairing_unusable_address">Couldn’t use “%1$s” from this pairing code: it %2$s.</string>
-    <string name="app_pairing_loopback">That server only listens on localhost, so this %1$s can’t reach it. Open Settings › Pairing in OpenCode Desktop or run opencode pair --remote to connect from any network.</string>
+    <string name="app_pairing_loopback">This server listens on localhost, so this %1$s cannot reach it. Choose Pair phone from the PaastaCode Desktop account menu to get a new link.</string>
 
     <!-- Shares (AppFeatureShares) -->
     <string name="app_share_server_no_longer_saved">The server you shared to is no longer saved on this device. Connect to it again, then share again.</string>
 
     <!-- Saved server rows and server form hints (AppView) -->
     <string name="app_servers_last_used">last used</string>
-    <string name="app_server_form_hint_new">Paste the link `opencode pair --remote` prints to pair, or use the address and password your OpenCode server runs with. The username is usually opencode.</string>
+    <string name="app_server_form_hint_new">Paste a link from Pair phone in the PaastaCode Desktop account menu. For a compatible server, you can also enter its address, username, and password.</string>
     <string name="app_server_form_hint_edit_paired">Changes are saved once this server connects. This server was paired, so its password is a session token; scan a new pairing code instead of changing it.</string>
     <string name="app_server_form_hint_edit">Changes are saved once this server connects.</string>
 </resources>
