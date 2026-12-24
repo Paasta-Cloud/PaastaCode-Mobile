@@ -328,5 +328,5 @@
     <string name="settings_pairing_nothing_to_paste_message">Your clipboard doesn’t have a pairing link. Copy the link that opencode pair prints, then try again.</string>
     <string name="settings_pairing_point_camera">Point your camera at the QR code</string>
     <string name="settings_pairing_paste_link">Paste Pairing Link</string>
-    <string name="settings_pairing_computer_hint">On your computer, open OpenCode’s Settings → Pairing, or run %1$s in a terminal.</string>
+    <string name="settings_pairing_computer_hint">On your computer, open the PaastaCode account menu and choose Pair phone. PaastaCode uses the subscription or pay-as-you-go balance from your desktop account. For other compatible servers, run %1$s in a terminal.</string>
 </resources>
