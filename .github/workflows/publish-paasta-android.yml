@@ -1,0 +1,54 @@
+name: Publish tested PaastaCode Android APK
+on:
+  push:
+    branches: [android-publish]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Paasta-Cloud/PaastaCode-Mobile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD: '51587141291'
+      SOURCE: cf0c9cc8ec6af55022cff95b3d9dfc64efaf2563
+      TAG: android/v0.1.0-paasta.1
+      APK: PaastaCode-Android-0.1.0-paasta.1.apk
+    steps:
+      - name: Require successful signing, Android checks and emulator pairing
+        run: |
+          for attempt in {1..20}; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD" > "$RUNNER_TEMP/android-run.json"
+            jq -e --arg sha "$SOURCE" '.head_sha == $sha and .head_branch == "paasta-android" and .path == ".github/workflows/paasta-android.yml"' "$RUNNER_TEMP/android-run.json"
+            if jq -e '.status == "completed"' "$RUNNER_TEMP/android-run.json" >/dev/null; then break; fi
+            sleep 15
+          done
+          jq -e '.status == "completed" and .conclusion == "success"' "$RUNNER_TEMP/android-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD/jobs" | jq -e '
+            (.jobs | any(.name == "Android check" and .conclusion == "success")) and
+            (.jobs | any(.name == "Android apk" and .conclusion == "success" and (.steps | any(.name == "Install and pair the signed APK on Android 16" and .conclusion == "success"))))'
+          curl --retry 4 -fsSL "https://api.github.com/repos/Paasta-Cloud/PaastaCode/releases/tags/v0.3.0-beta.3" | jq -e '.draft == false and .published_at != null'
+          curl --retry 4 -fsSL "https://api.github.com/repos/Paasta-Cloud/PaastaCode/releases/tags/v0.3.0-beta.4" | jq -e '.draft == false and .published_at != null'
+      - name: Verify the tested release payload
+        run: |
+          gh run download "$BUILD" --repo "$GITHUB_REPOSITORY" --name paastacode-android --dir dist
+          (cd dist && sha256sum --strict -c SHA256SUMS.txt)
+          test -s "dist/$APK"
+          mv dist/SHA256SUMS.txt dist/SHA256SUMS-Android-0.1.0-paasta.1.txt
+      - name: Publish the signed APK
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Native PaastaCode for Android, built from the official OpenCode Mobile fork under the MIT license.
+
+          Use PaastaCode Desktop 0.3.0-beta.4 and your existing Paasta coding subscription or pay-as-you-go access. On the same trusted Wi-Fi, choose **Pair phone** from the desktop account menu and scan the QR code in the Android app.
+
+          [Desktop installers](https://github.com/Paasta-Cloud/PaastaCode/releases/tag/v0.3.0-beta.4) · [Android build and emulator tests](https://github.com/Paasta-Cloud/PaastaCode-Mobile/actions/runs/51587141291)
+          NOTES
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --draft --prerelease --latest=false --title 'PaastaCode for Android 0.1.0-paasta.1' --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish | jq -e --arg sha "$SOURCE" '.isDraft and .targetCommitish == $sha'
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "dist/$APK" dist/SHA256SUMS-Android-0.1.0-paasta.1.txt
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
