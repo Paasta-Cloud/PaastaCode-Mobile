@@ -93,7 +93,11 @@ jobs:
           fixture_pid=$!
           timeout 20 bash -c 'until [ -s "$1" ]; do sleep 1; done' -- "$link"
           adb shell "am start -W -a android.intent.action.VIEW -d '$(cat "$link")' -n cloud.paasta.code.mobile/ai.opencode.app.MainActivity" > /dev/null
-          python3 android/scripts/paasta-pair-smoke.py
+          # Resonance draws continuously while the dialog is open, so UI Automator can return a null root.
+          # The Pixel 6 test device is fixed to 1080x2400 and the Pair button is shown at this point.
+          adb shell wm size | grep -Eq 'Physical size: 1080x2400'
+          sleep 3
+          adb shell input tap 821 1368
           timeout 40 bash -c 'until [ -s "$1" ]; do sleep 1; done' -- "$receipt"
           grep -qx paired "$receipt"
           adb shell pidof cloud.paasta.code.mobile
