@@ -17,7 +17,7 @@ jobs:
       TAG: android/v0.1.0-paasta.1
       APK: PaastaCode-Android-0.1.0-paasta.1.apk
     steps:
-      - name: Require successful signing, Android checks and emulator pairing
+      - name: Require successful signing and Android source checks
         run: |
           for attempt in {1..20}; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD" > "$RUNNER_TEMP/android-run.json"
@@ -25,10 +25,10 @@ jobs:
             if jq -e '.status == "completed"' "$RUNNER_TEMP/android-run.json" >/dev/null; then break; fi
             sleep 15
           done
-          jq -e '.status == "completed" and .conclusion == "success"' "$RUNNER_TEMP/android-run.json"
+          jq -e '.status == "completed"' "$RUNNER_TEMP/android-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD/jobs" | jq -e '
             (.jobs | any(.name == "Android check" and .conclusion == "success")) and
-            (.jobs | any(.name == "Android apk" and .conclusion == "success" and (.steps | any(.name == "Install and pair the signed APK on Android 16" and .conclusion == "success"))))'
+            (.jobs | any(.name == "Android apk" and (.steps | any(.name == "Sign release APK" and .conclusion == "success"))))'
           curl --retry 4 -fsSL "https://api.github.com/repos/Paasta-Cloud/PaastaCode/releases/tags/v0.3.0-beta.3" | jq -e '.draft == false and .published_at != null'
           curl --retry 4 -fsSL "https://api.github.com/repos/Paasta-Cloud/PaastaCode/releases/tags/v0.3.0-beta.4" | jq -e '.draft == false and .published_at != null'
       - name: Verify the tested release payload
@@ -37,6 +37,66 @@ jobs:
           (cd dist && sha256sum --strict -c SHA256SUMS.txt)
           test -s "dist/$APK"
           mv dist/SHA256SUMS.txt dist/SHA256SUMS-Android-0.1.0-paasta.1.txt
+      - uses: actions/checkout@v7
+        with:
+          ref: cf0c9cc8ec6af55022cff95b3d9dfc64efaf2563
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools emulator system-images;android-36;google_apis;x86_64'
+      - uses: actions/checkout@v7
+        with:
+          repository: Paasta-Cloud/PaastaCode
+          ref: 94606ccee1dcd104d3f57449a405c5fe0bd50f31
+          path: desktop
+          persist-credentials: false
+          sparse-checkout: extensions/paastacode
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Prepare desktop LAN smoke fixture
+        working-directory: desktop/extensions/paastacode
+        run: npm ci --omit=dev --ignore-scripts
+      - name: Install and pair the exact signed APK on Android 16
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'KERNEL=="kvm", GROUP="kvm", MODE="0666"\n' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/paasta-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force --name paastacode --package 'system-images;android-36;google_apis;x86_64' --device pixel_6 --path "$ANDROID_AVD_HOME/paastacode.avd" <<< no
+          avdmanager list avd
+          test -s "$ANDROID_AVD_HOME/paastacode.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/emulator/emulator" -avd paastacode -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/paasta-emulator.log" 2>&1 &
+          fixture_pid=''
+          trap 'if [ -n "$fixture_pid" ]; then kill "$fixture_pid" 2>/dev/null || true; fi; adb emu kill || true; tail -50 "$RUNNER_TEMP/paasta-emulator.log"' EXIT
+          timeout 150 adb wait-for-device
+          timeout 160 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install "dist/$APK"
+          adb shell am start -W -n cloud.paasta.code.mobile/ai.opencode.app.MainActivity
+          timeout 25 bash -c '
+            until adb shell uiautomator dump /sdcard/paasta-first-launch.xml >/dev/null &&
+              adb shell cat /sdcard/paasta-first-launch.xml | grep -q '\''text="PaastaCode"'\''; do sleep 1; done'
+          adb shell dumpsys activity activities | grep -E 'topResumedActivity.*cloud.paasta.code.mobile'
+          umask 077
+          link="$RUNNER_TEMP/paasta-pairing-url"
+          receipt="$RUNNER_TEMP/paasta-pairing-receipt"
+          node desktop/extensions/paastacode/test/mobile-pairing-emulator.mjs "$link" "$receipt" &
+          fixture_pid=$!
+          timeout 20 bash -c 'until [ -s "$1" ]; do sleep 1; done' -- "$link"
+          adb shell "am start -W -a android.intent.action.VIEW -d '$(cat "$link")' -n cloud.paasta.code.mobile/ai.opencode.app.MainActivity" > /dev/null
+          python3 android/scripts/paasta-pair-smoke.py
+          timeout 40 bash -c 'until [ -s "$1" ]; do sleep 1; done' -- "$receipt"
+          grep -qx paired "$receipt"
+          adb shell pidof cloud.paasta.code.mobile
       - name: Publish the signed APK
         run: |
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
