@@ -335,7 +335,7 @@ private fun ConnectionView(store: StoreOf<AppFeature.State, AppFeature.Action>) 
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Image(
-                                    painter = painterResource(R.drawable.paasta_launcher),
+                                    painter = painterResource(CoreR.drawable.paasta_launcher),
                                     contentDescription = null,
                                     modifier = Modifier.size(32.dp),
                                 )
