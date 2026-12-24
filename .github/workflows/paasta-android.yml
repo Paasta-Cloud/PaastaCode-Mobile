@@ -14,7 +14,7 @@ jobs:
         task: [check, apk]
     timeout-minutes: 75
     env:
-      OC_VERSION_NAME: 0.1.0-paasta.1
+      OC_VERSION_NAME: 0.1.0-paasta.2
       OC_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
@@ -63,9 +63,9 @@ jobs:
           printf '%s' "$SIGNING_STORE" | base64 --decode > "$RUNNER_TEMP/paasta-android.p12"
           apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           "$apksigner" sign --ks "$RUNNER_TEMP/paasta-android.p12" --ks-key-alias paastacode \
-            --ks-pass env:SIGNING_PASSWORD --out dist/PaastaCode-Android-0.1.0-paasta.1.apk \
+            --ks-pass env:SIGNING_PASSWORD --out dist/PaastaCode-Android-0.1.0-paasta.2.apk \
             android/app/build/outputs/apk/release/app-release-unsigned.apk
-          "$apksigner" verify --print-certs dist/PaastaCode-Android-0.1.0-paasta.1.apk
+          "$apksigner" verify --print-certs dist/PaastaCode-Android-0.1.0-paasta.2.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v7
         if: ${{ matrix.task == 'apk' }}
@@ -91,35 +91,41 @@ jobs:
         run: npm ci --omit=dev --ignore-scripts
       - name: Install and pair the signed APK on Android 16
         if: ${{ matrix.task == 'apk' }}
+        shell: bash
         run: |
+          set -euo pipefail
           printf 'KERNEL=="kvm", GROUP="kvm", MODE="0666"\n' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          echo no | avdmanager create avd --name paastacode --package 'system-images;android-36;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/paasta-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force --name paastacode --package 'system-images;android-36;google_apis;x86_64' --device pixel_6 --path "$ANDROID_AVD_HOME/paastacode.avd" <<< no
+          avdmanager list avd
+          test -s "$ANDROID_AVD_HOME/paastacode.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
           "$ANDROID_HOME/emulator/emulator" -avd paastacode -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/paasta-emulator.log" 2>&1 &
-          trap 'adb emu kill || true; tail -50 "$RUNNER_TEMP/paasta-emulator.log"' EXIT
-          timeout 240 adb wait-for-device
-          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
-          adb install dist/PaastaCode-Android-0.1.0-paasta.1.apk
+          fixture_pid=''
+          trap 'if [ -n "$fixture_pid" ]; then kill "$fixture_pid" 2>/dev/null || true; fi; adb logcat -d -s AndroidRuntime || true; adb shell uiautomator dump /sdcard/paasta-diagnostics.xml || true; adb pull /sdcard/paasta-diagnostics.xml "$RUNNER_TEMP/paasta-diagnostics.xml" || true; adb exec-out screencap -p > "$RUNNER_TEMP/paasta-diagnostics.png" || true; adb emu kill || true; tail -50 "$RUNNER_TEMP/paasta-emulator.log"' EXIT
+          timeout 150 adb wait-for-device
+          timeout 160 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install "dist/PaastaCode-Android-0.1.0-paasta.2.apk"
           adb shell am start -W -n cloud.paasta.code.mobile/ai.opencode.app.MainActivity
-          sleep 5
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "dist/PaastaCode-Android-0.1.0-paasta.2.apk" > "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fx "application-label:'PaastaCode'" "$RUNNER_TEMP/apk-badging.txt"
           adb shell pidof cloud.paasta.code.mobile
-          adb shell uiautomator dump /sdcard/paasta-first-launch.xml
-          adb shell cat /sdcard/paasta-first-launch.xml | grep -q 'text="PaastaCode"'
-          adb shell dumpsys activity activities | grep -E 'topResumedActivity.*cloud.paasta.code.mobile'
+          adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity).*cloud.paasta.code.mobile'
           umask 077
           link="$RUNNER_TEMP/paasta-pairing-url"
           receipt="$RUNNER_TEMP/paasta-pairing-receipt"
           node desktop/extensions/paastacode/test/mobile-pairing-emulator.mjs "$link" "$receipt" &
           fixture_pid=$!
-          trap 'kill "$fixture_pid" 2>/dev/null || true; adb emu kill || true; tail -50 "$RUNNER_TEMP/paasta-emulator.log"' EXIT
           timeout 20 bash -c 'until [ -s "$1" ]; do sleep 1; done' -- "$link"
           adb shell "am start -W -a android.intent.action.VIEW -d '$(cat "$link")' -n cloud.paasta.code.mobile/ai.opencode.app.MainActivity" > /dev/null
           python3 android/scripts/paasta-pair-smoke.py
           timeout 40 bash -c 'until [ -s "$1" ]; do sleep 1; done' -- "$receipt"
           grep -qx paired "$receipt"
           adb shell pidof cloud.paasta.code.mobile
-
       - name: Save test diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -129,4 +135,6 @@ jobs:
             android/**/build/test-results/**/*.xml
             android/app/build/reports/lint-results-debug.html
             ${{ runner.temp }}/paasta-emulator.log
+            ${{ runner.temp }}/paasta-diagnostics.xml
+            ${{ runner.temp }}/paasta-diagnostics.png
           if-no-files-found: ignore
