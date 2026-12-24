@@ -20,6 +20,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v3
       - name: Install build tools
         run: sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0' 'system-images;android-36;google_apis;x86_64' emulator platform-tools
       - name: Check Android and build release
