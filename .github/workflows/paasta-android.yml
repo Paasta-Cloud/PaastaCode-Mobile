@@ -7,6 +7,11 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-24.04
+    name: Android ${{ matrix.task }}
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [check, apk]
     timeout-minutes: 75
     env:
       OC_VERSION_NAME: 0.1.0-paasta.1
@@ -24,7 +29,7 @@ jobs:
           cache-read-only: false
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools emulator platforms;android-37.1 build-tools;37.0.0 system-images;android-36;google_apis;x86_64'
+          packages: ${{ matrix.task == 'apk' && 'platform-tools emulator platforms;android-37.1 build-tools;37.0.0 system-images;android-36;google_apis;x86_64' || 'platform-tools platforms;android-37.1 build-tools;37.0.0' }}
       - name: Configure Maven Central mirror
         run: |
           mkdir -p "$HOME/.gradle/init.d"
@@ -37,12 +42,16 @@ jobs:
               }
           }
           GRADLE
-      - name: Check Android and build release
+      - name: Check Android source and run unit tests
+        if: matrix.task == 'check'
         working-directory: android
-        run: |
-          scripts/check.sh
-          ./gradlew :app:assembleRelease
+        run: scripts/check.sh
+      - name: Build release APK
+        if: ${{ matrix.task == 'apk' }}
+        working-directory: android
+        run: ./gradlew :app:assembleRelease
       - name: Sign release APK
+        if: ${{ matrix.task == 'apk' }}
         env:
           SIGNING_STORE: ${{ secrets.PAASTA_ANDROID_SIGNING_STORE }}
           SIGNING_PASSWORD: ${{ secrets.PAASTA_ANDROID_SIGNING_PASSWORD }}
@@ -58,7 +67,14 @@ jobs:
             android/app/build/outputs/apk/release/app-release-unsigned.apk
           "$apksigner" verify --print-certs dist/PaastaCode-Android-0.1.0-paasta.1.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v7
+        if: ${{ matrix.task == 'apk' }}
+        with:
+          name: paastacode-android
+          path: dist/
+          if-no-files-found: error
       - uses: actions/checkout@v7
+        if: ${{ matrix.task == 'apk' }}
         with:
           repository: Paasta-Cloud/PaastaCode
           ref: 94606ccee1dcd104d3f57449a405c5fe0bd50f31
@@ -66,12 +82,15 @@ jobs:
           persist-credentials: false
           sparse-checkout: extensions/paastacode
       - uses: actions/setup-node@v6
+        if: ${{ matrix.task == 'apk' }}
         with:
           node-version: '24'
       - name: Prepare desktop LAN smoke fixture
+        if: ${{ matrix.task == 'apk' }}
         working-directory: desktop/extensions/paastacode
         run: npm ci --omit=dev --ignore-scripts
       - name: Install and pair the signed APK on Android 16
+        if: ${{ matrix.task == 'apk' }}
         run: |
           printf 'KERNEL=="kvm", GROUP="kvm", MODE="0666"\n' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -100,17 +119,12 @@ jobs:
           timeout 40 bash -c 'until [ -s "$1" ]; do sleep 1; done' -- "$receipt"
           grep -qx paired "$receipt"
           adb shell pidof cloud.paasta.code.mobile
-      - uses: actions/upload-artifact@v7
-        with:
-          name: paastacode-android
-          path: dist/
-          if-no-files-found: error
 
       - name: Save test diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: paastacode-android-diagnostics
+          name: paastacode-android-diagnostics-${{ matrix.task }}
           path: |
             android/**/build/test-results/**/*.xml
             android/app/build/reports/lint-results-debug.html

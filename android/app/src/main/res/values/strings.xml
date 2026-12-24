@@ -95,7 +95,7 @@
     <string name="app_pairing_connected_announcement">Connected to %1$s</string>
     <string name="app_pairing_invalid_code">Open the account menu in PaastaCode Desktop, choose Pair phone, then scan the QR code or paste the link in this app.</string>
     <string name="app_pairing_unusable_address">Couldn’t use “%1$s” from this pairing code: it %2$s.</string>
-    <string name="app_pairing_loopback">This server listens on localhost, so this %1$s cannot reach it. Choose Pair phone from the PaastaCode Desktop account menu to get a new link.</string>
+    <string name="app_pairing_loopback">This server only listens on localhost, so this %1$s cannot reach it. Choose Pair phone from the PaastaCode Desktop account menu to get a new link.</string>
 
     <!-- Shares (AppFeatureShares) -->
     <string name="app_share_server_no_longer_saved">The server you shared to is no longer saved on this device. Connect to it again, then share again.</string>
