@@ -1,0 +1,38 @@
+name: Recheck the upstream Android keyboard suite
+on:
+  push:
+    branches: [android-keyboard-check]
+permissions:
+  contents: read
+jobs:
+  keyboard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 4041fff2d6ff3be1cba8bb6df4c537fdd50148a5
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-37.1 build-tools;37.0.0'
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/paasta-ci-maven.gradle" <<'GRADLE'
+          settingsEvaluated { settings ->
+              settings.dependencyResolutionManagement.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repository ->
+                  if (repository.url.host == 'repo.maven.apache.org') {
+                      repository.setUrl('https://maven-central.storage-download.googleapis.com/maven2')
+                  }
+              }
+          }
+          GRADLE
+      - name: Recheck Android composer keyboard behavior
+        working-directory: android
+        run: ./gradlew :feature:composer:testDebugUnitTest --tests '*ComposerKeyboardProgressTests'
