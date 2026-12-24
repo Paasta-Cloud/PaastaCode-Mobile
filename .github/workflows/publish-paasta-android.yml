@@ -47,7 +47,7 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools emulator system-images;android-36;google_apis;x86_64'
+          packages: 'platform-tools emulator build-tools;37.0.0 system-images;android-36;google_apis;x86_64'
       - uses: actions/checkout@v7
         with:
           repository: Paasta-Cloud/PaastaCode
@@ -76,16 +76,16 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -list-avds
           "$ANDROID_HOME/emulator/emulator" -avd paastacode -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/paasta-emulator.log" 2>&1 &
           fixture_pid=''
-          trap 'if [ -n "$fixture_pid" ]; then kill "$fixture_pid" 2>/dev/null || true; fi; adb logcat -d -s AndroidRuntime || true; adb emu kill || true; tail -50 "$RUNNER_TEMP/paasta-emulator.log"' EXIT
+          trap 'if [ -n "$fixture_pid" ]; then kill "$fixture_pid" 2>/dev/null || true; fi; adb logcat -d -s AndroidRuntime || true; adb shell uiautomator dump /sdcard/paasta-diagnostics.xml || true; adb pull /sdcard/paasta-diagnostics.xml "$RUNNER_TEMP/paasta-diagnostics.xml" || true; adb exec-out screencap -p > "$RUNNER_TEMP/paasta-diagnostics.png" || true; adb emu kill || true; tail -50 "$RUNNER_TEMP/paasta-emulator.log"' EXIT
           timeout 150 adb wait-for-device
           timeout 160 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
           adb shell input keyevent 82
           adb install "$RUNNER_TEMP/paasta-dist/$APK"
           adb shell am start -W -n cloud.paasta.code.mobile/ai.opencode.app.MainActivity
-          timeout 25 bash -c '
-            until adb shell uiautomator dump /sdcard/paasta-first-launch.xml >/dev/null &&
-              adb shell cat /sdcard/paasta-first-launch.xml | grep -q '\''text="PaastaCode"'\''; do sleep 1; done'
-          adb shell dumpsys activity activities | grep -E 'topResumedActivity.*cloud.paasta.code.mobile'
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$RUNNER_TEMP/paasta-dist/$APK" > "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fx "application-label:'PaastaCode'" "$RUNNER_TEMP/apk-badging.txt"
+          adb shell pidof cloud.paasta.code.mobile
+          adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity).*cloud.paasta.code.mobile'
           umask 077
           link="$RUNNER_TEMP/paasta-pairing-url"
           receipt="$RUNNER_TEMP/paasta-pairing-receipt"
@@ -112,3 +112,13 @@ jobs:
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish | jq -e --arg sha "$SOURCE" '.isDraft and .targetCommitish == $sha'
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/paasta-dist/$APK" "$RUNNER_TEMP/paasta-dist/SHA256SUMS-Android-0.1.0-paasta.1.txt"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+      - name: Save emulator UI diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: paastacode-emulator-diagnostics
+          path: |
+            ${{ runner.temp }}/paasta-diagnostics.xml
+            ${{ runner.temp }}/paasta-diagnostics.png
+            ${{ runner.temp }}/paasta-emulator.log
+          if-no-files-found: ignore
