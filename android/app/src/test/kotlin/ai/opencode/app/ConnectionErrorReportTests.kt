@@ -199,7 +199,7 @@ class ConnectionErrorReportTests {
         store.send(AppFeature.Action.PairingCodeScanned("invalid QR containing a private password"))
         assertNull(store.state.errorContext)
         val report = store.state.errorReport(appVersion = "1", build = "2", generatedAt = Instant.EPOCH)
-        assertTrue(report?.contains("That isn’t an OpenCode pairing code.") == true)
+        assertTrue(report?.contains("Open the account menu in PaastaCode Desktop") == true)
         assertFalse(report?.contains("private password") == true)
         assertFalse(report?.contains("Server:") == true)
         assertFalse(report?.contains("Attempt:") == true)

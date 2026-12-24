@@ -87,7 +87,7 @@
 
     <!-- App messages (AppFeature) -->
     <string name="app_paste_clipboard_empty">Your clipboard is empty</string>
-    <string name="app_paste_not_a_pairing_link">t’t a pairing link</string>
+    <string name="app_paste_not_a_pairing_link">That isn’t a pairing link</string>
     <string name="app_server_no_longer_saved">This server is no longer saved on this %1$s. Connect to it again to open the session.</string>
     <string name="app_session_no_longer_available">It may have been deleted, or the server may be unavailable.</string>
 

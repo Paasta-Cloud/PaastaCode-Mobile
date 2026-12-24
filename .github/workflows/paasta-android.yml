@@ -105,3 +105,14 @@ jobs:
           name: paastacode-android
           path: dist/
           if-no-files-found: error
+
+      - name: Save test diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: paastacode-android-diagnostics
+          path: |
+            android/**/build/test-results/**/*.xml
+            android/app/build/reports/lint-results-debug.html
+            ${{ runner.temp }}/paasta-emulator.log
+          if-no-files-found: ignore
