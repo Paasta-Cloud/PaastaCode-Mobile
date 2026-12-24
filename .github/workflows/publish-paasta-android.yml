@@ -33,10 +33,10 @@ jobs:
           curl --retry 4 -fsSL "https://api.github.com/repos/Paasta-Cloud/PaastaCode/releases/tags/v0.3.0-beta.4" | jq -e '.draft == false and .published_at != null'
       - name: Verify the tested release payload
         run: |
-          gh run download "$BUILD" --repo "$GITHUB_REPOSITORY" --name paastacode-android --dir dist
-          (cd dist && sha256sum --strict -c SHA256SUMS.txt)
-          test -s "dist/$APK"
-          mv dist/SHA256SUMS.txt dist/SHA256SUMS-Android-0.1.0-paasta.1.txt
+          gh run download "$BUILD" --repo "$GITHUB_REPOSITORY" --name paastacode-android --dir "$RUNNER_TEMP/paasta-dist"
+          (cd "$RUNNER_TEMP/paasta-dist" && sha256sum --strict -c SHA256SUMS.txt)
+          test -s "$RUNNER_TEMP/paasta-dist/$APK"
+          mv "$RUNNER_TEMP/paasta-dist/SHA256SUMS.txt" "$RUNNER_TEMP/paasta-dist/SHA256SUMS-Android-0.1.0-paasta.1.txt"
       - uses: actions/checkout@v7
         with:
           ref: cf0c9cc8ec6af55022cff95b3d9dfc64efaf2563
@@ -76,11 +76,11 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -list-avds
           "$ANDROID_HOME/emulator/emulator" -avd paastacode -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/paasta-emulator.log" 2>&1 &
           fixture_pid=''
-          trap 'if [ -n "$fixture_pid" ]; then kill "$fixture_pid" 2>/dev/null || true; fi; adb emu kill || true; tail -50 "$RUNNER_TEMP/paasta-emulator.log"' EXIT
+          trap 'if [ -n "$fixture_pid" ]; then kill "$fixture_pid" 2>/dev/null || true; fi; adb logcat -d -s AndroidRuntime || true; adb emu kill || true; tail -50 "$RUNNER_TEMP/paasta-emulator.log"' EXIT
           timeout 150 adb wait-for-device
           timeout 160 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
           adb shell input keyevent 82
-          adb install "dist/$APK"
+          adb install "$RUNNER_TEMP/paasta-dist/$APK"
           adb shell am start -W -n cloud.paasta.code.mobile/ai.opencode.app.MainActivity
           timeout 25 bash -c '
             until adb shell uiautomator dump /sdcard/paasta-first-launch.xml >/dev/null &&
@@ -110,5 +110,5 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --draft --prerelease --latest=false --title 'PaastaCode for Android 0.1.0-paasta.1' --notes-file "$RUNNER_TEMP/notes.md"
           fi
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish | jq -e --arg sha "$SOURCE" '.isDraft and .targetCommitish == $sha'
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "dist/$APK" dist/SHA256SUMS-Android-0.1.0-paasta.1.txt
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/paasta-dist/$APK" "$RUNNER_TEMP/paasta-dist/SHA256SUMS-Android-0.1.0-paasta.1.txt"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
