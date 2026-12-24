@@ -28,9 +28,9 @@ jobs:
           mkdir -p "$HOME/.gradle/init.d"
           cat > "$HOME/.gradle/init.d/paasta-ci-maven.gradle" <<'GRADLE'
           settingsEvaluated { settings ->
-              settings.dependencyResolutionManagement.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach {
-                  if (url.host == 'repo.maven.apache.org') {
-                      url = uri('https://maven-central.storage-download.googleapis.com/maven2')
+              settings.dependencyResolutionManagement.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repository ->
+                  if (repository.url.host == 'repo.maven.apache.org') {
+                      repository.setUrl('https://maven-central.storage-download.googleapis.com/maven2')
                   }
               }
           }
