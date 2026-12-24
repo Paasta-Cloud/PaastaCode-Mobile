@@ -2,6 +2,6 @@
 <!-- Desktop icons/dev/icon.png centered at 65 dp on the 108 dp adaptive canvas.
      The white mark is 35 × 44 dp, matching release without borrowing its grey fill. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_dev_launcher" />
+    <background android:drawable="@drawable/paasta_launcher_inset" />
     <foreground android:drawable="@android:color/transparent" />
 </adaptive-icon>

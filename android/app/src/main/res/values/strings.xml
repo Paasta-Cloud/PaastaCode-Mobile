@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">OpenCode</string>
+    <string name="app_name" translatable="false">PaastaCode</string>
 
     <!-- App alerts -->
     <string name="app_alert_share_failed_title">Couldn’t Add Shared Items</string>
@@ -62,10 +62,10 @@
 
     <!-- Pairing confirmation (AppFeature.PendingPairing) -->
     <string name="app_pairing_confirm_title">Pair with %1$s?</string>
-    <string name="app_pairing_confirm_try_one">OpenCode will try %1$s and switch to the first address that answers.</string>
-    <string name="app_pairing_confirm_pair_one">OpenCode will pair with %1$s and switch to it.</string>
-    <string name="app_pairing_confirm_try_two">OpenCode will try %1$s and %2$s and switch to the first that answers.</string>
-    <string name="app_pairing_confirm_try_many">OpenCode will try %1$s, and %2$s and switch to the first that answers.</string>
+    <string name="app_pairing_confirm_try_one">PaastaCode will try %1$s and switch to the first address that answers.</string>
+    <string name="app_pairing_confirm_pair_one">PaastaCode will pair with %1$s and switch to it.</string>
+    <string name="app_pairing_confirm_try_two">PaastaCode will try %1$s and %2$s and switch to the first that answers.</string>
+    <string name="app_pairing_confirm_try_many">PaastaCode will try %1$s, and %2$s and switch to the first that answers.</string>
     <string name="app_pairing_confirm_replaces">%1$s Saved credentials for %2$s may be replaced.</string>
 
     <!-- Connection error (AppFeature.FailureContext, AppView) -->
@@ -87,13 +87,13 @@
 
     <!-- App messages (AppFeature) -->
     <string name="app_paste_clipboard_empty">Your clipboard is empty</string>
-    <string name="app_paste_not_a_pairing_link">That isn’t a pairing link</string>
+    <string name="app_paste_not_a_pairing_link">t’t a pairing link</string>
     <string name="app_server_no_longer_saved">This server is no longer saved on this %1$s. Connect to it again to open the session.</string>
     <string name="app_session_no_longer_available">It may have been deleted, or the server may be unavailable.</string>
 
     <!-- Pairing (AppFeaturePairing) -->
     <string name="app_pairing_connected_announcement">Connected to %1$s</string>
-    <string name="app_pairing_invalid_code">That isn’t an OpenCode pairing code. Open Settings › Pairing in OpenCode Desktop or run opencode pair --remote, then scan the QR code or paste the link.</string>
+    <string name="app_pairing_invalid_code">t’t an OpenCode pairing code. Open Settings › Pairing in OpenCode Desktop or run opencode pair --remote, then scan the QR code or paste the link.</string>
     <string name="app_pairing_unusable_address">Couldn’t use “%1$s” from this pairing code: it %2$s.</string>
     <string name="app_pairing_loopback">That server only listens on localhost, so this %1$s can’t reach it. Open Settings › Pairing in OpenCode Desktop or run opencode pair --remote to connect from any network.</string>
 
